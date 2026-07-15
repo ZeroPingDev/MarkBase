@@ -107,7 +107,7 @@ function InnerRichView({
 
   return (
     <div className="h-full overflow-auto" onPaste={handlePaste}>
-      <div className="mx-auto max-w-[720px] px-6 py-4 pb-32">
+      <div className="mx-auto max-w-7xl px-6 py-4 pb-32">
         <BlockNoteView
           editor={editor}
           theme="dark"
