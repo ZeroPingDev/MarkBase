@@ -17,13 +17,16 @@ import {
 } from "@/components/ui/tooltip";
 import { FileTree } from "@/features/file-tree/FileTree";
 import { useNotes } from "@/hooks/useNotes";
-import { useTheme } from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
 import type { SidebarView } from "@/types";
+import type { EditorMode } from "@/types";
+import type { Theme } from "@/hooks/useTheme";
 
 interface SidebarProps {
-  onOpenNote: (path: string) => void;
+  onOpenNote: (path: string, mode?: EditorMode) => void;
   onOpenSearch: () => void;
+  theme: Theme;
+  onToggleTheme: () => void;
 }
 
 const VIEW_TABS: { id: SidebarView; label: string; icon: typeof Archive }[] = [
@@ -32,7 +35,12 @@ const VIEW_TABS: { id: SidebarView; label: string; icon: typeof Archive }[] = [
   { id: "trash", label: "Trash", icon: Trash2 },
 ];
 
-export function Sidebar({ onOpenNote, onOpenSearch }: SidebarProps) {
+export function Sidebar({
+  onOpenNote,
+  onOpenSearch,
+  theme,
+  onToggleTheme,
+}: SidebarProps) {
   const {
     sidebarView,
     setSidebarView,
@@ -40,18 +48,15 @@ export function Sidebar({ onOpenNote, onOpenSearch }: SidebarProps) {
     createFolder,
     deleteSelected,
     emptyTrash,
-    setActiveNotePath,
     selectedPaths,
   } = useNotes();
-  const { theme, toggleTheme } = useTheme();
 
   const handleNewNote = useCallback(async () => {
     const path = await createNote();
     if (path) {
-      setActiveNotePath(path);
-      onOpenNote(path);
+      onOpenNote(path, "rich");
     }
-  }, [createNote, setActiveNotePath, onOpenNote]);
+  }, [createNote, onOpenNote]);
 
   return (
     <aside className="flex h-full w-[240px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
@@ -103,7 +108,7 @@ export function Sidebar({ onOpenNote, onOpenSearch }: SidebarProps) {
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" onClick={toggleTheme}>
+            <Button variant="ghost" size="icon" onClick={onToggleTheme}>
               {theme === "dark" ? (
                 <Sun className="h-4 w-4" />
               ) : (

@@ -18,7 +18,7 @@ import {
 import { cn, formatDate } from "@/lib/utils";
 import { useNotes } from "@/hooks/useNotes";
 import { RenameDialog } from "@/components/RenameDialog";
-import type { TreeNode } from "@/types";
+import type { EditorMode, TreeNode } from "@/types";
 
 interface FileTreeItemProps {
   node: TreeNode;
@@ -26,7 +26,7 @@ interface FileTreeItemProps {
   expanded: Set<string>;
   onToggle: (path: string) => void;
   onSelect: (node: TreeNode, e: React.MouseEvent) => void;
-  onOpenNote: (path: string) => void;
+  onOpenNote: (path: string, mode?: EditorMode) => void;
 }
 
 export function FileTreeItem({
@@ -47,7 +47,6 @@ export function FileTreeItem({
     moveToTrash,
     moveToArchive,
     restoreFromSpecial,
-    setActiveNotePath,
   } = useNotes();
   const [renameOpen, setRenameOpen] = useState(false);
   const isFolder = node.kind === "folder";
@@ -118,7 +117,11 @@ export function FileTreeItem({
           {isFolder && sidebarView === "notes" && (
             <>
               <ContextMenuItem
-                onClick={() => void createNote(node.path).then((p) => p && setActiveNotePath(p))}
+                onClick={() =>
+                  void createNote(node.path).then((path) => {
+                    if (path) onOpenNote(path, "rich");
+                  })
+                }
               >
                 New note here
               </ContextMenuItem>

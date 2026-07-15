@@ -54,15 +54,18 @@ export function touchMeta(meta: NoteMeta): NoteMeta {
 export function extractTitle(content: string, filename: string): string {
   const heading = content.match(/^#\s+(.+)$/m);
   if (heading?.[1]) return heading[1].trim();
-  return filename.replace(/\.mdx$/i, "");
+  return filename.replace(/\.(md|mdx)$/i, "");
 }
 
-export function titleToFilename(title: string): string {
+export function titleToFilename(
+  title: string,
+  extension: ".md" | ".mdx" = ".mdx",
+): string {
   const slug = title
     .trim()
     .replace(/[<>:"/\\|?*]/g, "")
     .replace(/\s+/g, " ")
     .slice(0, 80);
   const base = slug || "Untitled";
-  return base.endsWith(".mdx") ? base : `${base}.mdx`;
+  return base.replace(/\.(md|mdx)$/i, "") + extension;
 }

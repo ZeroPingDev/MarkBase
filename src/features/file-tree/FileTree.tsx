@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileTreeItem, useFileTreeSelection } from "@/features/file-tree/FileTreeItem";
 import {
   flattenVisibleTree,
@@ -7,19 +7,23 @@ import {
 } from "@/features/file-tree/treeUtils";
 import { useNotes } from "@/hooks/useNotes";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { TreeNode } from "@/types";
+import type { EditorMode, TreeNode } from "@/types";
 
 interface FileTreeProps {
-  onOpenNote: (path: string) => void;
+  onOpenNote: (path: string, mode?: EditorMode) => void;
 }
 
 export function FileTree({ onOpenNote }: FileTreeProps) {
-  const { tree, setSelectedPaths } = useNotes();
+  const { tree, activeNotePath, setSelectedPaths } = useNotes();
   const defaultExpanded = useExpandedFolders(tree);
   const [expanded, setExpanded] = useState<Set<string>>(defaultExpanded);
+  const initializedRef = useRef(false);
   const lastClickedRef = useFileTreeSelection();
 
-  const flatNodes = flattenVisibleTree(tree, expanded);
+  const flatNodes = useMemo(
+    () => flattenVisibleTree(tree, expanded),
+    [expanded, tree],
+  );
   const { handleSelect } = useTreeSelection(
     flatNodes,
     setSelectedPaths,
@@ -34,6 +38,37 @@ export function FileTree({ onOpenNote }: FileTreeProps) {
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    if (initializedRef.current || tree.length === 0) return;
+    initializedRef.current = true;
+    setExpanded(defaultExpanded);
+  }, [defaultExpanded, tree.length]);
+
+  useEffect(() => {
+    if (!activeNotePath) return;
+    setExpanded((previous) => {
+      const next = new Set(previous);
+      const walk = (nodes: TreeNode[], ancestors: string[]): boolean => {
+        for (const node of nodes) {
+          if (node.path === activeNotePath) {
+            ancestors.forEach((path) => next.add(path));
+            return true;
+          }
+          if (
+            node.kind === "folder" &&
+            node.children &&
+            walk(node.children, [...ancestors, node.path])
+          ) {
+            return true;
+          }
+        }
+        return false;
+      };
+      walk(tree, []);
+      return next.size === previous.size ? previous : next;
+    });
+  }, [activeNotePath, tree]);
 
   const renderNode = (node: TreeNode, depth: number) => (
     <FileTreeItem

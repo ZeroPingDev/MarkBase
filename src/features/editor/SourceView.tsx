@@ -1,4 +1,9 @@
-import { useEffect, useRef } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+} from "react";
 import { EditorState } from "@codemirror/state";
 import {
   EditorView,
@@ -17,11 +22,32 @@ interface SourceViewProps {
   onChange: (content: string) => void;
 }
 
-export function SourceView({ content, onChange }: SourceViewProps) {
+export interface SourceViewHandle {
+  getContent: () => string;
+  insertText: (text: string) => void;
+}
+
+export const SourceView = forwardRef<SourceViewHandle, SourceViewProps>(
+function SourceView({ content, onChange }, ref) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+
+  useImperativeHandle(ref, () => ({
+    getContent: () => viewRef.current?.state.doc.toString() ?? content,
+    insertText: (text: string) => {
+      const view = viewRef.current;
+      if (!view) return;
+      const selection = view.state.selection.main;
+      view.dispatch({
+        changes: { from: selection.from, to: selection.to, insert: text },
+        selection: { anchor: selection.from + text.length },
+        scrollIntoView: true,
+      });
+      view.focus();
+    },
+  }), [content]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -85,4 +111,4 @@ export function SourceView({ content, onChange }: SourceViewProps) {
   return (
     <div ref={containerRef} className="h-full w-full overflow-hidden font-mono text-[0.9375rem]" />
   );
-}
+});

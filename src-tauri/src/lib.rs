@@ -4,6 +4,7 @@ use std::time::SystemTime;
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+use tauri::Manager;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -92,15 +93,15 @@ fn delete_item(path: String, recursive: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn copy_file(from: String, to: String) -> Result<(), String> {
-    ensure_parent(Path::new(&to))?;
-    fs::copy(&from, &to).map_err(|e| e.to_string())?;
-    Ok(())
+fn path_exists(path: String) -> Result<bool, String> {
+    Ok(Path::new(&path).exists())
 }
 
 #[tauri::command]
-fn path_exists(path: String) -> Result<bool, String> {
-    Ok(Path::new(&path).exists())
+fn allow_asset_directory(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    app.asset_protocol_scope()
+        .allow_directory(path, true)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -167,10 +168,7 @@ fn copy_image_to_assets(
     fs::create_dir_all(&assets_dir).map_err(|e| e.to_string())?;
 
     let source = PathBuf::from(&source_path);
-    let ext = source
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("png");
+    let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("png");
     let stem = source
         .file_stem()
         .and_then(|s| s.to_str())
@@ -218,15 +216,13 @@ fn encode_png(image: &arboard::ImageData) -> Result<Vec<u8>, String> {
     use std::io::Cursor;
 
     let mut buffer = Cursor::new(Vec::new());
-    let mut encoder = png::Encoder::new(
-        &mut buffer,
-        image.width as u32,
-        image.height as u32,
-    );
+    let mut encoder = png::Encoder::new(&mut buffer, image.width as u32, image.height as u32);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
-    writer.write_image_data(&image.bytes).map_err(|e| e.to_string())?;
+    writer
+        .write_image_data(&image.bytes)
+        .map_err(|e| e.to_string())?;
     drop(writer);
     Ok(buffer.into_inner())
 }
@@ -239,7 +235,11 @@ struct ImportResult {
 }
 
 #[tauri::command]
-fn import_path(source_path: String, dest_dir: String, is_dir: bool) -> Result<ImportResult, String> {
+fn import_path(
+    source_path: String,
+    dest_dir: String,
+    is_dir: bool,
+) -> Result<ImportResult, String> {
     let source = PathBuf::from(&source_path);
     let dest = PathBuf::from(&dest_dir);
 
@@ -296,7 +296,7 @@ fn count_tree(path: &Path) -> Result<(u32, u32), String> {
                 .path()
                 .extension()
                 .and_then(|e| e.to_str())
-                .map(|e| e.eq_ignore_ascii_case("md"))
+                .map(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("mdx"))
                 .unwrap_or(false)
             {
                 files += 1;
@@ -320,8 +320,8 @@ pub fn run() {
             create_directory,
             rename_item,
             delete_item,
-            copy_file,
             path_exists,
+            allow_asset_directory,
             join_path,
             reveal_in_explorer,
             copy_image_to_assets,

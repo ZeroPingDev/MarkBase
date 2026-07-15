@@ -28,7 +28,9 @@ export interface TreeNode {
 
 export type SidebarView = "notes" | "archive" | "trash";
 
-export type EditorMode = "rich" | "source";
+export type EditorMode = "preview" | "rich" | "markdown";
+
+export type SaveStatus = "saved" | "saving" | "unsaved";
 
 export interface SearchResult {
   path: string;

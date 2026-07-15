@@ -10,28 +10,29 @@ import { NotesProvider, useNotes } from "@/hooks/useNotes";
 import { useActiveNote } from "@/hooks/useActiveNote";
 import { useTheme } from "@/hooks/useTheme";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { isNotePath } from "@/lib/fs";
+import type { EditorMode } from "@/types";
 
 function AppContent() {
-  const { notesRoot, loading, initError, chooseNotesRoot, importFiles, setActiveNotePath } =
-    useNotes();
+  const { notesRoot, loading, initError, chooseNotesRoot, importFiles } = useNotes();
   const {
     note,
     editorMode,
-    isDirty,
+    saveStatus,
     loading: noteLoading,
     updateContent,
     updateTitle,
-    toggleEditorMode,
+    setEditorMode,
     save,
     switchNote,
   } = useActiveNote();
   const [searchOpen, setSearchOpen] = useState(false);
 
-  useTheme();
+  const { theme, toggleTheme } = useTheme();
 
   const handleOpenNote = useCallback(
-    (path: string) => {
-      void switchNote(path);
+    (path: string, mode: EditorMode = "preview") => {
+      void switchNote(path, mode);
     },
     [switchNote],
   );
@@ -58,7 +59,7 @@ function AppContent() {
           const paths = event.payload.paths;
           if (paths.length === 0) return;
           for (const p of paths) {
-            const isDir = !p.toLowerCase().endsWith(".mdx");
+            const isDir = !isNotePath(p);
             void importFiles([p], isDir);
           }
         }
@@ -91,6 +92,8 @@ function AppContent() {
       <Sidebar
         onOpenNote={handleOpenNote}
         onOpenSearch={() => setSearchOpen(true)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       <main className="min-w-0 flex-1">
@@ -99,10 +102,11 @@ function AppContent() {
             note={note}
             notesRoot={notesRoot}
             editorMode={editorMode}
-            isDirty={isDirty}
+            saveStatus={saveStatus}
+            theme={theme}
             onContentChange={updateContent}
             onTitleChange={updateTitle}
-            onToggleMode={toggleEditorMode}
+            onModeChange={setEditorMode}
             onSave={save}
             onClose={() => void switchNote(null)}
           />
@@ -118,14 +122,11 @@ function AppContent() {
       <SearchPalette
         open={searchOpen}
         onOpenChange={setSearchOpen}
-        onSelectNote={(path) => {
-          setActiveNotePath(path);
-          handleOpenNote(path);
-        }}
+        onSelectNote={(path) => handleOpenNote(path)}
       />
 
       <Toaster
-        theme="dark"
+        theme={theme}
         position="bottom-right"
         toastOptions={{ className: "bg-popover text-popover-foreground border-border" }}
       />

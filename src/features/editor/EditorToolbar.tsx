@@ -1,7 +1,8 @@
 import {
+  Check,
   FolderOpen,
   ImagePlus,
-  Save,
+  LoaderCircle,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,12 +11,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { EditorMode } from "@/types";
+import { cn } from "@/lib/utils";
+import type { EditorMode, SaveStatus } from "@/types";
 
 interface EditorToolbarProps {
   editorMode: EditorMode;
-  isDirty: boolean;
-  onToggleMode: () => void;
+  saveStatus: SaveStatus;
+  onModeChange: (mode: EditorMode) => void;
   onSave: () => void;
   onReveal: () => void;
   onInsertImage: () => void;
@@ -24,36 +26,42 @@ interface EditorToolbarProps {
 
 export function EditorToolbar({
   editorMode,
-  isDirty,
-  onToggleMode,
+  saveStatus,
+  onModeChange,
   onSave,
   onReveal,
   onInsertImage,
   onClose,
 }: EditorToolbarProps) {
+  const saveLabel =
+    saveStatus === "saving"
+      ? "Saving..."
+      : saveStatus === "unsaved"
+        ? "Unsaved Changes"
+        : "Saved";
+
   return (
     <div className="flex items-center gap-1 border-b border-border px-4 py-2">
-      <div className="flex bg-muted/50 p-1 rounded-md">
-        <button
-          onClick={editorMode === "source" ? onToggleMode : undefined}
-          className={`px-3 py-1 text-xs font-medium rounded-sm transition-colors ${
-            editorMode === "rich"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Rich Text
-        </button>
-        <button
-          onClick={editorMode === "rich" ? onToggleMode : undefined}
-          className={`px-3 py-1 text-xs font-medium rounded-sm transition-colors ${
-            editorMode === "source"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Markdown
-        </button>
+      <div className="flex rounded-md bg-muted/50 p-1">
+        {([
+          ["preview", "Preview"],
+          ["rich", "Rich Text"],
+          ["markdown", "Markdown"],
+        ] as const).map(([mode, label]) => (
+          <button
+            key={mode}
+            type="button"
+            onClick={() => onModeChange(mode)}
+            className={cn(
+              "rounded-sm px-3 py-1 text-xs font-medium transition-colors",
+              editorMode === mode
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       <Tooltip>
@@ -65,20 +73,27 @@ export function EditorToolbar({
         <TooltipContent>Insert image</TooltipContent>
       </Tooltip>
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" onClick={onSave}>
-            <Save className={`h-4 w-4 ${isDirty ? "text-primary" : ""}`} />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Save (Ctrl+S)</TooltipContent>
-      </Tooltip>
-
       <div className="flex-1" />
 
-      {isDirty && (
-        <span className="mr-2 text-xs text-muted-foreground">Unsaved changes</span>
-      )}
+      <button
+        type="button"
+        onClick={saveStatus === "unsaved" ? onSave : undefined}
+        disabled={saveStatus === "saving"}
+        className={cn(
+          "mr-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors",
+          saveStatus === "unsaved"
+            ? "text-foreground hover:bg-accent"
+            : "cursor-default text-muted-foreground",
+        )}
+        title={saveStatus === "unsaved" ? "Save (Ctrl+S)" : saveLabel}
+      >
+        {saveStatus === "saving" ? (
+          <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Check className="h-3.5 w-3.5" />
+        )}
+        {saveLabel}
+      </button>
 
       <Tooltip>
         <TooltipTrigger asChild>
