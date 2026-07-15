@@ -23,12 +23,3 @@ export async function setNotesRoot(path: string): Promise<void> {
   await store.set(NOTES_ROOT_KEY, path);
   await store.save();
 }
-
-export function getEditorMode(noteId: string): "rich" | "source" {
-  const stored = localStorage.getItem(`markbase-editor-mode-${noteId}`);
-  return stored === "source" ? "source" : "rich";
-}
-
-export function setEditorMode(noteId: string, mode: "rich" | "source"): void {
-  localStorage.setItem(`markbase-editor-mode-${noteId}`, mode);
-}

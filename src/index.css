@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/600.css";
@@ -102,11 +101,17 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
 }
 
-/* CodeMirror dark/light sync */
 .cm-editor {
   height: 100%;
+  background-color: hsl(var(--background));
   font-family: var(--font-mono);
   font-size: 0.9375rem;
   line-height: 1.7;
@@ -116,27 +121,18 @@
   font-family: inherit;
 }
 
-.dark .cm-editor {
-  background-color: hsl(var(--background));
-}
-
-.dark .cm-editor .cm-gutters {
+.cm-editor .cm-gutters {
   background-color: hsl(var(--background));
   border-right: 1px solid hsl(var(--border));
 }
 
-/* MDXEditor theme alignment */
-.mdxeditor {
-  --basePageBg: hsl(var(--background));
-  --baseText: hsl(var(--foreground));
-  --baseBorder: hsl(var(--border));
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
-  font-family: var(--font-mono);
+.markbase-blocknote .bn-root {
+  --bn-colors-editor-background: hsl(var(--background));
+  --bn-colors-editor-text: hsl(var(--foreground));
 }
 
-.mdxeditor-root-contenteditable {
-  font-family: var(--font-mono) !important;
-  line-height: 1.7 !important;
-  max-width: 720px;
+.markbase-blocknote .bn-editor {
+  min-height: 100%;
+  border-radius: 0;
+  background-color: hsl(var(--background));
 }

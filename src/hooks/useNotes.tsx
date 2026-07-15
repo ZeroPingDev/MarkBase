@@ -16,11 +16,14 @@ import {
   deleteItem,
   ensureSpecialFolders,
   importPath,
+  isNotePath,
   joinPath,
+  noteExtension,
   pathExists,
   readTextFile,
   relativePath,
   renameItem,
+  stripNoteExtension,
   writeTextFile,
 } from "@/lib/fs";
 import {
@@ -59,7 +62,7 @@ interface NotesContextValue {
   importFiles: (paths: string[], isDir: boolean) => Promise<void>;
   searchNotes: (query: string) => Promise<SearchResult[]>;
   getNote: (path: string) => Promise<Note>;
-  saveNote: (note: Note) => Promise<void>;
+  saveNote: (note: Note) => Promise<Note>;
   updateSearchCache: (path: string, title: string, content: string) => void;
 }
 
@@ -68,9 +71,10 @@ const NotesContext = createContext<NotesContextValue | null>(null);
 async function uniquePath(dir: string, filename: string): Promise<string> {
   let candidate = await joinPath(dir, filename);
   let n = 1;
+  const extension = noteExtension(filename);
+  const stem = stripNoteExtension(filename);
   while (await pathExists(candidate)) {
-    const stem = filename.replace(/\.mdx$/i, "");
-    candidate = await joinPath(dir, `${stem}-${n}.mdx`);
+    candidate = await joinPath(dir, `${stem}-${n}${extension}`);
     n += 1;
   }
   return candidate;
@@ -107,22 +111,31 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     const built = await buildTree(notesRoot, target, sidebarView);
     setTree(built);
 
-    const allNotes = await collectAllNotes(notesRoot, built);
-    for (const node of allNotes) {
-      if (!searchCache.current.has(node.path)) {
+    const searchTree =
+      sidebarView === "notes"
+        ? built
+        : await buildTree(notesRoot, notesRoot, "notes");
+    const allNotes = await collectAllNotes(notesRoot, searchTree);
+    const currentPaths = new Set(allNotes.map((node) => node.path));
+    for (const cachedPath of searchCache.current.keys()) {
+      if (!currentPaths.has(cachedPath)) searchCache.current.delete(cachedPath);
+    }
+    await Promise.all(
+      allNotes.map(async (node) => {
+        if (searchCache.current.has(node.path)) return;
         try {
           const raw = await readTextFile(node.path);
           const { content } = parseFrontmatter(raw);
           searchCache.current.set(node.path, {
-            title: node.name,
+            title: extractTitle(content, node.name),
             content,
             relativePath: node.relativePath,
           });
         } catch {
-          /* skip unreadable notes */
+          // Unreadable files are omitted from search.
         }
-      }
-    }
+      }),
+    );
   }, [notesRoot, sidebarView]);
 
   const initRoot = useCallback(async (root: string) => {
@@ -197,12 +210,6 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     async (parentPath?: string) => {
       if (!notesRoot) return;
       const parent = parentPath ?? notesRoot;
-      const rel = relativePath(notesRoot, parent).replace(/^[/\\]+/, "");
-      const depth = rel ? rel.split(/[/\\]/).length : 0;
-      if (depth >= 2) {
-        toast.error("Maximum folder depth reached. You cannot create subfolders here.");
-        return;
-      }
       const folderPath = await uniqueFolderPath(parent, "New Folder");
       await createDirectory(folderPath);
       await refreshTree();
@@ -214,8 +221,11 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     async (nodePath: string, newName: string, kind: "folder" | "note") => {
       if (!notesRoot) return;
       const parent = nodePath.replace(/[/\\][^/\\]+$/, "");
+      const extension = noteExtension(nodePath);
       const safeName =
-        kind === "note" ? titleToFilename(newName) : newName.replace(/[<>:"/\\|?*]/g, "");
+        kind === "note"
+          ? titleToFilename(newName, extension)
+          : newName.replace(/[<>:"/\\|?*]/g, "");
       const target = await joinPath(parent, safeName);
       if (await pathExists(target)) {
         toast.error("A file or folder with that name already exists");
@@ -240,13 +250,13 @@ export function NotesProvider({ children }: { children: ReactNode }) {
         let dest = await joinPath(destRoot, name);
         let n = 1;
         while (await pathExists(dest)) {
-          const stem = name.replace(/\.mdx$/i, "");
-          const ext = name.endsWith(".mdx") ? ".mdx" : "";
+          const stem = isNotePath(name) ? stripNoteExtension(name) : name;
+          const ext = isNotePath(name) ? noteExtension(name) : "";
           dest = await joinPath(destRoot, `${stem}-${n}${ext}`);
           n += 1;
         }
         try {
-          if (name.toLowerCase().endsWith(".mdx")) {
+          if (isNotePath(name)) {
             const raw = await readTextFile(src);
             const { meta, content } = parseFrontmatter(raw);
             const updated = {
@@ -292,12 +302,13 @@ export function NotesProvider({ children }: { children: ReactNode }) {
         let dest = await joinPath(notesRoot, name);
         let n = 1;
         while (await pathExists(dest)) {
-          const stem = name.replace(/\.mdx$/i, "");
-          dest = await joinPath(notesRoot, `${stem}-${n}.mdx`);
+          const stem = isNotePath(name) ? stripNoteExtension(name) : name;
+          const extension = isNotePath(name) ? noteExtension(name) : "";
+          dest = await joinPath(notesRoot, `${stem}-${n}${extension}`);
           n += 1;
         }
         try {
-          if (name.toLowerCase().endsWith(".mdx")) {
+          if (isNotePath(name)) {
             const raw = await readTextFile(src);
             const { meta, content } = parseFrontmatter(raw);
             const updated = {
@@ -390,7 +401,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   );
 
   const saveNote = useCallback(
-    async (note: Note) => {
+    async (note: Note): Promise<Note> => {
       const updatedMeta = touchMeta(note.meta);
       const raw = serializeFrontmatter(updatedMeta, note.content);
       await writeTextFile(note.path, raw);
@@ -399,6 +410,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
         content: note.content,
         relativePath: note.relativePath,
       });
+      return { ...note, meta: updatedMeta, raw };
     },
     [],
   );
