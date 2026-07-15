@@ -1,6 +1,10 @@
 import { useCallback } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { copyImageToAssets, revealInExplorer, saveClipboardImage } from "@/lib/fs";
+import {
+  copyImageToAssets,
+  revealInExplorer,
+  saveClipboardImage,
+} from "@/lib/fs";
 import { EditorToolbar } from "@/features/editor/EditorToolbar";
 import { RichView } from "@/features/editor/RichView";
 import { SourceView } from "@/features/editor/SourceView";
@@ -39,7 +43,12 @@ export function NoteEditor({
     if (editorMode === "source") {
       const selected = await open({
         multiple: false,
-        filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }],
+        filters: [
+          {
+            name: "Images",
+            extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"],
+          },
+        ],
       });
       if (typeof selected === "string") {
         const rel = await copyImageToAssets(notesRoot, note.path, selected);
@@ -52,7 +61,12 @@ export function NoteEditor({
       } else {
         const selected = await open({
           multiple: false,
-          filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }],
+          filters: [
+            {
+              name: "Images",
+              extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"],
+            },
+          ],
         });
         if (typeof selected === "string") {
           const path = await copyImageToAssets(notesRoot, note.path, selected);
@@ -82,7 +96,10 @@ export function NoteEditor({
   );
 
   return (
-    <div className="flex h-full flex-col bg-background" onPaste={handleSourcePaste}>
+    <div
+      className="flex h-full flex-col bg-background"
+      onPaste={handleSourcePaste}
+    >
       <EditorToolbar
         editorMode={editorMode}
         isDirty={isDirty}
@@ -111,7 +128,7 @@ export function NoteEditor({
             notePath={note.path}
           />
         ) : (
-          <div className="mx-auto h-full max-w-[720px]">
+          <div className="mx-auto h-full max-w-7xl">
             <SourceView content={note.content} onChange={onContentChange} />
           </div>
         )}
