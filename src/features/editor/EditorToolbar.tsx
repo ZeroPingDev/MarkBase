@@ -1,6 +1,4 @@
 import {
-  Code2,
-  Eye,
   FolderOpen,
   ImagePlus,
   Save,
@@ -35,20 +33,28 @@ export function EditorToolbar({
 }: EditorToolbarProps) {
   return (
     <div className="flex items-center gap-1 border-b border-border px-4 py-2">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" onClick={onToggleMode}>
-            {editorMode === "rich" ? (
-              <Code2 className="h-4 w-4" />
-            ) : (
-              <Eye className="h-4 w-4" />
-            )}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          {editorMode === "rich" ? "Source mode" : "Rich mode"}
-        </TooltipContent>
-      </Tooltip>
+      <div className="flex bg-muted/50 p-1 rounded-md">
+        <button
+          onClick={editorMode === "source" ? onToggleMode : undefined}
+          className={`px-3 py-1 text-xs font-medium rounded-sm transition-colors ${
+            editorMode === "rich"
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Rich Text
+        </button>
+        <button
+          onClick={editorMode === "rich" ? onToggleMode : undefined}
+          className={`px-3 py-1 text-xs font-medium rounded-sm transition-colors ${
+            editorMode === "source"
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Markdown
+        </button>
+      </div>
 
       <Tooltip>
         <TooltipTrigger asChild>

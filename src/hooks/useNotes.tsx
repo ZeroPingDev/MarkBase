@@ -69,8 +69,8 @@ async function uniquePath(dir: string, filename: string): Promise<string> {
   let candidate = await joinPath(dir, filename);
   let n = 1;
   while (await pathExists(candidate)) {
-    const stem = filename.replace(/\.md$/i, "");
-    candidate = await joinPath(dir, `${stem}-${n}.md`);
+    const stem = filename.replace(/\.mdx$/i, "");
+    candidate = await joinPath(dir, `${stem}-${n}.mdx`);
     n += 1;
   }
   return candidate;
@@ -178,7 +178,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     async (folderPath?: string): Promise<string | null> => {
       if (!notesRoot) return null;
       const dir = folderPath ?? notesRoot;
-      const filePath = await uniquePath(dir, "Untitled.md");
+      const filePath = await uniquePath(dir, "Untitled.mdx");
       const meta = createDefaultMeta();
       const content = "# Untitled\n";
       await writeTextFile(filePath, serializeFrontmatter(meta, content));
@@ -197,6 +197,12 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     async (parentPath?: string) => {
       if (!notesRoot) return;
       const parent = parentPath ?? notesRoot;
+      const rel = relativePath(notesRoot, parent).replace(/^[/\\]+/, "");
+      const depth = rel ? rel.split(/[/\\]/).length : 0;
+      if (depth >= 2) {
+        toast.error("Maximum folder depth reached. You cannot create subfolders here.");
+        return;
+      }
       const folderPath = await uniqueFolderPath(parent, "New Folder");
       await createDirectory(folderPath);
       await refreshTree();
@@ -230,17 +236,17 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       if (!notesRoot) return;
       const destRoot = await joinPath(notesRoot, special);
       for (const src of paths) {
-        const name = src.split(/[/\\]/).pop() ?? "note.md";
+        const name = src.split(/[/\\]/).pop() ?? "note.mdx";
         let dest = await joinPath(destRoot, name);
         let n = 1;
         while (await pathExists(dest)) {
-          const stem = name.replace(/\.md$/i, "");
-          const ext = name.endsWith(".md") ? ".md" : "";
+          const stem = name.replace(/\.mdx$/i, "");
+          const ext = name.endsWith(".mdx") ? ".mdx" : "";
           dest = await joinPath(destRoot, `${stem}-${n}${ext}`);
           n += 1;
         }
         try {
-          if (name.toLowerCase().endsWith(".md")) {
+          if (name.toLowerCase().endsWith(".mdx")) {
             const raw = await readTextFile(src);
             const { meta, content } = parseFrontmatter(raw);
             const updated = {
@@ -282,16 +288,16 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     async (paths: string[]) => {
       if (!notesRoot) return;
       for (const src of paths) {
-        const name = src.split(/[/\\]/).pop() ?? "note.md";
+        const name = src.split(/[/\\]/).pop() ?? "note.mdx";
         let dest = await joinPath(notesRoot, name);
         let n = 1;
         while (await pathExists(dest)) {
-          const stem = name.replace(/\.md$/i, "");
-          dest = await joinPath(notesRoot, `${stem}-${n}.md`);
+          const stem = name.replace(/\.mdx$/i, "");
+          dest = await joinPath(notesRoot, `${stem}-${n}.mdx`);
           n += 1;
         }
         try {
-          if (name.toLowerCase().endsWith(".md")) {
+          if (name.toLowerCase().endsWith(".mdx")) {
             const raw = await readTextFile(src);
             const { meta, content } = parseFrontmatter(raw);
             const updated = {
@@ -374,7 +380,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     async (path: string): Promise<Note> => {
       const raw = await readTextFile(path);
       const { meta, content } = parseFrontmatter(raw);
-      const filename = path.split(/[/\\]/).pop() ?? "note.md";
+      const filename = path.split(/[/\\]/).pop() ?? "note.mdx";
       const title = extractTitle(content, filename);
       const rel = notesRoot ? relativePath(notesRoot, path) : path;
       searchCache.current.set(path, { title, content, relativePath: rel });

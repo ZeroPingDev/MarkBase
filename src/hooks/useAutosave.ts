@@ -10,9 +10,7 @@ interface UseAutosaveOptions {
 export function useAutosave({
   isDirty,
   onSave,
-  idleMs = 2000,
 }: UseAutosaveOptions) {
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const savingRef = useRef(false);
 
   const save = useCallback(async () => {

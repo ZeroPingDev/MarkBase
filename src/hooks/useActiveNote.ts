@@ -27,7 +27,7 @@ export function useActiveNote() {
   const persist = useCallback(async () => {
     const current = noteRef.current;
     if (!current) return;
-    const filename = current.path.split(/[/\\]/).pop() ?? "note.md";
+    const filename = current.path.split(/[/\\]/).pop() ?? "note.mdx";
     const title = extractTitle(current.content, filename);
     const toSave = { ...current, title, meta: current.meta };
     await saveNote(toSave);
@@ -86,7 +86,7 @@ export function useActiveNote() {
   const updateContent = useCallback((content: string) => {
     setNote((prev) => {
       if (!prev) return prev;
-      const filename = prev.path.split(/[/\\]/).pop() ?? "note.md";
+      const filename = prev.path.split(/[/\\]/).pop() ?? "note.mdx";
       const title = extractTitle(content, filename);
       return { ...prev, content, title };
     });

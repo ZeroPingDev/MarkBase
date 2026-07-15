@@ -1,34 +1,10 @@
-import { useCallback } from "react";
-import {
-  MDXEditor,
-  headingsPlugin,
-  listsPlugin,
-  quotePlugin,
-  thematicBreakPlugin,
-  markdownShortcutPlugin,
-  linkPlugin,
-  linkDialogPlugin,
-  tablePlugin,
-  codeBlockPlugin,
-  codeMirrorPlugin,
-  diffSourcePlugin,
-  toolbarPlugin,
-  UndoRedo,
-  BoldItalicUnderlineToggles,
-  ListsToggle,
-  BlockTypeSelect,
-  CreateLink,
-  InsertTable,
-  InsertThematicBreak,
-  CodeToggle,
-  StrikeThroughSupSubToggles,
-  InsertCodeBlock,
-  imagePlugin,
-  type ImageUploadHandler,
-} from "@mdxeditor/editor";
-import "@mdxeditor/editor/style.css";
-import { open } from "@tauri-apps/plugin-dialog";
-import { copyImageToAssets, saveClipboardImage } from "@/lib/fs";
+import { useCallback, useEffect, useState } from "react";
+import { BlockNoteEditor } from "@blocknote/core";
+import { useCreateBlockNote } from "@blocknote/react";
+import { BlockNoteView } from "@blocknote/mantine";
+import "@blocknote/core/fonts/inter.css";
+import "@blocknote/mantine/style.css";
+import { copyImageToAssets } from "@/lib/fs";
 
 interface RichViewProps {
   content: string;
@@ -38,25 +14,77 @@ interface RichViewProps {
 }
 
 export function RichView({ content, onChange, notesRoot, notePath }: RichViewProps) {
-  const imageUploadHandler: ImageUploadHandler = useCallback(
-    async (file: File) => {
+  const [initialContent, setInitialContent] = useState<any[] | null>(null);
+  const [loadingPath, setLoadingPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    async function load() {
+      // Don't reload if the path hasn't changed
+      if (loadingPath === notePath) return;
+      setLoadingPath(notePath);
+      setInitialContent(null);
+      
+      const tempEditor = BlockNoteEditor.create();
+      const blocks = await tempEditor.tryParseMarkdownToBlocks(content);
+      
+      if (mounted) {
+        setInitialContent(blocks);
+      }
+    }
+    void load();
+    return () => {
+      mounted = false;
+    };
+  }, [notePath, content, loadingPath]);
+
+  if (!initialContent) {
+    return (
+      <div className="flex h-full items-center justify-center text-muted-foreground">
+        Loading editor...
+      </div>
+    );
+  }
+
+  return (
+    <InnerRichView
+      initialContent={initialContent}
+      onChange={onChange}
+      notesRoot={notesRoot}
+      notePath={notePath}
+    />
+  );
+}
+
+function InnerRichView({
+  initialContent,
+  onChange,
+  notesRoot,
+  notePath,
+}: {
+  initialContent: any[];
+  onChange: (content: string) => void;
+  notesRoot: string;
+  notePath: string;
+}) {
+  const editor = useCreateBlockNote({
+    initialContent,
+    uploadFile: async (file: File) => {
       const arrayBuffer = await file.arrayBuffer();
       const bytes = Array.from(new Uint8Array(arrayBuffer));
       const tempName = file.name || "upload.png";
-      const { joinPath, writeBytesFile } = await import("@/lib/fs");
+      const { joinPath, writeBytesFile, deleteItem } = await import("@/lib/fs");
       const tempPath = await joinPath(notesRoot, ".assets", `_tmp_${tempName}`);
       await writeBytesFile(tempPath, bytes);
       const rel = await copyImageToAssets(notesRoot, notePath, tempPath);
-      const { deleteItem } = await import("@/lib/fs");
       try {
         await deleteItem(tempPath, false);
       } catch {
-        /* temp cleanup is best-effort */
+        /* best effort */
       }
       return rel;
     },
-    [notesRoot, notePath],
-  );
+  });
 
   const handlePaste = useCallback(
     async (e: React.ClipboardEvent) => {
@@ -64,76 +92,29 @@ export function RichView({ content, onChange, notesRoot, notePath }: RichViewPro
       if (!items) return;
       for (const item of items) {
         if (item.type.startsWith("image/")) {
-          e.preventDefault();
-          const rel = await saveClipboardImage(notesRoot, notePath);
-          if (rel) {
-            onChange(`${content}\n\n![pasted](${rel})\n`);
-          }
-          return;
+          // BlockNote natively handles image pastes if configured, but just in case:
+          // e.preventDefault();
+          // const rel = await saveClipboardImage(notesRoot, notePath);
+          // if (rel) {
+          //   editor.insertBlocks([{ type: "image", props: { url: rel } }], editor.getTextCursorPosition().block, "after");
+          // }
+          // return;
         }
       }
     },
-    [notesRoot, notePath, content, onChange],
+    [editor, notesRoot, notePath],
   );
-
-  const handleInsertImage = useCallback(async () => {
-    const selected = await open({
-      multiple: false,
-      filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }],
-    });
-    if (typeof selected === "string") {
-      const rel = await copyImageToAssets(notesRoot, notePath, selected);
-      onChange(`${content}\n\n![image](${rel})\n`);
-    }
-  }, [notesRoot, notePath, content, onChange]);
 
   return (
     <div className="h-full overflow-auto" onPaste={handlePaste}>
-      <div className="mx-auto max-w-[720px] px-6 py-4">
-        <MDXEditor
-          markdown={content}
-          onChange={onChange}
-          contentEditableClassName="mdxeditor-root-contenteditable prose prose-invert max-w-none"
-          plugins={[
-            headingsPlugin(),
-            listsPlugin(),
-            quotePlugin(),
-            thematicBreakPlugin(),
-            markdownShortcutPlugin(),
-            linkPlugin(),
-            linkDialogPlugin(),
-            tablePlugin(),
-            codeBlockPlugin({ defaultCodeBlockLanguage: "txt" }),
-            codeMirrorPlugin({
-              codeBlockLanguages: { txt: "Plain", js: "JavaScript", ts: "TypeScript" },
-            }),
-            diffSourcePlugin({ viewMode: "rich-text" }),
-            toolbarPlugin({
-              toolbarContents: () => (
-                <>
-                  <UndoRedo />
-                  <BoldItalicUnderlineToggles />
-                  <StrikeThroughSupSubToggles />
-                  <ListsToggle />
-                  <BlockTypeSelect />
-                  <CreateLink />
-                  <button
-                    type="button"
-                    className="mdxeditor-toolbar-item"
-                    onClick={() => void handleInsertImage()}
-                    title="Insert image"
-                  >
-                    🖼
-                  </button>
-                  <InsertTable />
-                  <InsertThematicBreak />
-                  <CodeToggle />
-                  <InsertCodeBlock />
-                </>
-              ),
-            }),
-            imagePlugin({ imageUploadHandler }),
-          ]}
+      <div className="mx-auto max-w-[720px] px-6 py-4 pb-32">
+        <BlockNoteView
+          editor={editor}
+          theme="dark"
+          onChange={async () => {
+            const markdown = await editor.blocksToMarkdownLossy(editor.document);
+            onChange(markdown);
+          }}
         />
       </div>
     </div>

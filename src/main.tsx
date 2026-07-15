@@ -4,7 +4,7 @@ import App from "./App";
 import "./index.css";
 
 import { Buffer } from "buffer";
-window.Buffer = window.Buffer || Buffer;
+(window as any).Buffer = (window as any).Buffer || Buffer;
 
 document.documentElement.classList.add("dark");
 

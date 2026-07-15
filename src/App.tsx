@@ -58,7 +58,7 @@ function AppContent() {
           const paths = event.payload.paths;
           if (paths.length === 0) return;
           for (const p of paths) {
-            const isDir = !p.toLowerCase().endsWith(".md");
+            const isDir = !p.toLowerCase().endsWith(".mdx");
             void importFiles([p], isDir);
           }
         }

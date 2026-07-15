@@ -124,10 +124,10 @@ export async function buildTree(
         modified: entry.modified ?? undefined,
         children,
       });
-    } else if (entry.name.toLowerCase().endsWith(".md")) {
+    } else if (entry.name.toLowerCase().endsWith(".mdx")) {
       nodes.push({
         id: entry.path,
-        name: entry.name.replace(/\.md$/i, ""),
+        name: entry.name.replace(/\.mdx$/i, ""),
         path: entry.path,
         relativePath: rel,
         kind: "note",
